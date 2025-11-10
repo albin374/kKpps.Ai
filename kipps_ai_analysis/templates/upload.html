@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>Upload Conversation</h2>
+        <p>Upload a JSON file containing a conversation between a user and an AI agent.</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>Upload JSON File</h5>
+            </div>
+            <div class="card-body">
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="title" class="form-label">Conversation Title</label>
+                        <input type="text" class="form-control" id="title" name="title" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="file" class="form-label">JSON File</label>
+                        <input class="form-control" type="file" id="file" name="file" accept=".json" required>
+                        <div class="form-text">Upload a JSON file with conversation data.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Upload Conversation</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>JSON Format Example</h5>
+            </div>
+            <div class="card-body">
+                <pre><code>[
+  {
+    "sender": "user",
+    "message": "Hi, I need help with my order."
+  },
+  {
+    "sender": "ai",
+    "message": "Sure, can you please share your order ID?"
+  },
+  {
+    "sender": "user",
+    "message": "It's 12345."
+  },
+  {
+    "sender": "ai",
+    "message": "Thanks! Your order has been shipped and will arrive tomorrow."
+  }
+]</code></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div id="result" class="alert alert-info d-none" role="alert">
+            <h5>Upload Result</h5>
+            <div id="resultContent"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    $('#uploadForm').on('submit', function(e) {
+        e.preventDefault();
+        
+        var formData = new FormData();
+        var fileInput = $('#file')[0].files[0];
+        var title = $('#title').val();
+        
+        if (!fileInput) {
+            alert('Please select a file');
+            return;
+        }
+        
+        formData.append('file', fileInput);
+        formData.append('title', title);
+        
+        $.ajax({
+            url: '/api/conversations/',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(data) {
+                $('#result').removeClass('d-none alert-info').addClass('alert-success');
+                $('#resultContent').html(
+                    '<p><strong>Success!</strong> Conversation uploaded successfully.</p>' +
+                    '<p>Conversation ID: ' + data.id + '</p>' +
+                    '<p>Title: ' + data.title + '</p>' +
+                    '<a href="/reports/" class="btn btn-primary">View Reports</a>'
+                );
+            },
+            error: function(xhr) {
+                $('#result').removeClass('d-none alert-info').addClass('alert-danger');
+                $('#resultContent').html(
+                    '<p><strong>Error!</strong> Failed to upload conversation.</p>' +
+                    '<p>' + xhr.responseJSON.error + '</p>'
+                );
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

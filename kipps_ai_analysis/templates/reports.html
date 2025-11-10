@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>Conversation Analysis Reports</h2>
+        <p>View and analyze conversation quality metrics.</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>All Analysis Reports</h5>
+                <button id="refreshReports" class="btn btn-sm btn-outline-primary">Refresh</button>
+            </div>
+            <div class="card-body">
+                <div id="reportsContainer">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Analysis Modal -->
+<div class="modal fade" id="analysisModal" tabindex="-1" aria-labelledby="analysisModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="analysisModalLabel">Analysis Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="analysisModalBody">
+                <!-- Analysis details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    function loadReports() {
+        $.get('/api/reports/', function(data) {
+            if (data.length === 0) {
+                $('#reportsContainer').html('<p class="text-center">No analysis reports available. Upload a conversation and run analysis first.</p>');
+                return;
+            }
+            
+            var reportsHtml = '<div class="row">';
+            data.forEach(function(report) {
+                reportsHtml += `
+                    <div class="col-md-6 col-lg-4 mb-3">
+                        <div class="card metric-card">
+                            <div class="card-body">
+                                <h5 class="card-title">${report.conversation_title}</h5>
+                                <p class="card-text">
+                                    <strong>Overall Score:</strong> ${(report.overall_score * 100).toFixed(1)}%<br>
+                                    <strong>Sentiment:</strong> ${report.sentiment}<br>
+                                    <strong>Date:</strong> ${new Date(report.created_at).toLocaleDateString()}
+                                </p>
+                                <button class="btn btn-primary btn-sm view-details" data-id="${report.id}">View Details</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            reportsHtml += '</div>';
+            $('#reportsContainer').html(reportsHtml);
+            
+            // Add event listeners to view details buttons
+            $('.view-details').on('click', function() {
+                var analysisId = $(this).data('id');
+                viewAnalysisDetails(analysisId);
+            });
+        }).fail(function() {
+            $('#reportsContainer').html('<p class="text-center text-danger">Failed to load reports. Please try again.</p>');
+        });
+    }
+    
+    function viewAnalysisDetails(analysisId) {
+        $.get(`/api/reports/${analysisId}/`, function(data) {
+            // Check if we received valid data
+            if (!data || !data.id) {
+                $('#analysisModalBody').html('<p class="text-center text-danger">Invalid analysis data.</p>');
+                $('#analysisModal').modal('show');
+                return;
+            }
+            
+            var modalBody = `
+                <div class="container-fluid">
+                    <div class="row">
+                        <div class="col-12">
+                            <h5>${data.conversation_title || 'Untitled Conversation'}</h5>
+                            <p><strong>Analysis ID:</strong> ${data.id}</p>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card analysis-result">
+                                <div class="card-body">
+                                    <h6>Quality Metrics</h6>
+                                    <ul class="list-group list-group-flush">
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Clarity Score
+                                            <span class="badge bg-primary rounded-pill">${typeof data.clarity_score !== 'undefined' ? (data.clarity_score * 100).toFixed(1) + '%' : 'N/A'}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Relevance Score
+                                            <span class="badge bg-primary rounded-pill">${typeof data.relevance_score !== 'undefined' ? (data.relevance_score * 100).toFixed(1) + '%' : 'N/A'}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Accuracy Score
+                                            <span class="badge bg-primary rounded-pill">${typeof data.accuracy_score !== 'undefined' ? (data.accuracy_score * 100).toFixed(1) + '%' : 'N/A'}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Completeness Score
+                                            <span class="badge bg-primary rounded-pill">${typeof data.completeness_score !== 'undefined' ? (data.completeness_score * 100).toFixed(1) + '%' : 'N/A'}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card analysis-result">
+                                <div class="card-body">
+                                    <h6>Interaction Metrics</h6>
+                                    <ul class="list-group list-group-flush">
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Sentiment
+                                            <span class="badge bg-${data.sentiment === 'positive' ? 'success' : data.sentiment === 'negative' ? 'danger' : 'warning'} rounded-pill">${data.sentiment || 'N/A'}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Empathy Score
+                                            <span class="badge bg-primary rounded-pill">${typeof data.empathy_score !== 'undefined' ? (data.empathy_score * 100).toFixed(1) + '%' : 'N/A'}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Response Time
+                                            <span class="badge bg-primary rounded-pill">${typeof data.response_time_avg !== 'undefined' ? data.response_time_avg + 's' : 'N/A'}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Resolution Rate
+                                            <span class="badge bg-primary rounded-pill">${typeof data.resolution_rate !== 'undefined' ? (data.resolution_rate * 100).toFixed(1) + '%' : 'N/A'}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <div class="card analysis-result">
+                                <div class="card-body">
+                                    <h6>Operational Metrics</h6>
+                                    <ul class="list-group list-group-flush">
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Escalation Needed
+                                            <span class="badge bg-${typeof data.escalation_needed !== 'undefined' ? (data.escalation_needed ? 'danger' : 'success') : 'secondary'} rounded-pill">${typeof data.escalation_needed !== 'undefined' ? (data.escalation_needed ? 'Yes' : 'No') : 'N/A'}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            Fallback Count
+                                            <span class="badge bg-${typeof data.fallback_count !== 'undefined' ? (data.fallback_count > 0 ? 'warning' : 'success') : 'secondary'} rounded-pill">${typeof data.fallback_count !== 'undefined' ? data.fallback_count : 'N/A'}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card analysis-result">
+                                <div class="card-body">
+                                    <h6>Overall Assessment</h6>
+                                    ${typeof data.overall_score !== 'undefined' ? `
+                                    <div class="progress">
+                                        <div class="progress-bar bg-${data.overall_score >= 0.7 ? 'success' : data.overall_score >= 0.5 ? 'warning' : 'danger'}" 
+                                             role="progressbar" 
+                                             style="width: ${(data.overall_score * 100)}%" 
+                                             aria-valuenow="${(data.overall_score * 100)}" 
+                                             aria-valuemin="0" 
+                                             aria-valuemax="100">
+                                            ${(data.overall_score * 100).toFixed(1)}%
+                                        </div>
+                                    </div>
+                                    <p class="mt-2">
+                                        <strong>Overall Score:</strong> ${(data.overall_score * 100).toFixed(1)}%<br>
+                                        <span class="text-${data.overall_score >= 0.7 ? 'success' : data.overall_score >= 0.5 ? 'warning' : 'danger'}">
+                                            ${data.overall_score >= 0.7 ? 'Good conversation quality' : data.overall_score >= 0.5 ? 'Average conversation quality' : 'Needs improvement'}
+                                        </span>
+                                    </p>
+                                    ` : '<p>No overall assessment available</p>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            $('#analysisModalBody').html(modalBody);
+            $('#analysisModal').modal('show');
+        }).fail(function() {
+            $('#analysisModalBody').html('<p class="text-center text-danger">Failed to load analysis details. Please try again.</p>');
+            $('#analysisModal').modal('show');
+        });
+    }
+    
+    // Load reports on page load
+    loadReports();
+    
+    // Refresh button
+    $('#refreshReports').on('click', function() {
+        $('#reportsContainer').html(`
+            <div class="text-center">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+        `);
+        loadReports();
+    });
+});
+</script>
+{% endblock %}
